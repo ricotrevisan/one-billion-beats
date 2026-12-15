@@ -1,0 +1,24 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
+        with:
+          otp-version: '28'
+          elixir-version: '1.19'
+      - run: mix setup && mix check
+      - name: Exercise the shared grid in Chromium
+        run: |
+          npm install -g agent-browser@0.45.1
+          agent-browser install
+          mix phx.server &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4042/rooms/42 -o /dev/null
+          bash test/browser.sh
