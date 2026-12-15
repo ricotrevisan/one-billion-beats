@@ -48,6 +48,7 @@ and verify audio on physical devices.
 - `mix check` — formatting, compiler warnings, domain, storage and HTTP/SSE tests.
 - `node --test test/audio.test.mjs` — timing, live edits and cleanup with a controlled clock.
 - `bash test/browser.sh` — with a fresh local server and agent-browser, check both interfaces, playback and layout at four widths. Uses browserq when available.
+- `MIX_ENV=test mix run bench/matched.exs` — [Dstar vs LiveView](docs/matched-benchmark.md), including the HEEx change that reversed the result. Requires Node 24.23.0.
 - `MIX_ENV=test mix run bench/http.exs` — [HTTP/SSE benchmark](docs/http-benchmark.md), not a head-to-head comparison.
 - `MIX_ENV=test mix run bench/rooms.exs` — storage and local PubSub only. Use test mode to avoid touching saved loops.
 

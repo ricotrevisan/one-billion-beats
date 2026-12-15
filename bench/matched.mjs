@@ -96,8 +96,16 @@ async function dstar({cookie, csrf}) {
   }
 }
 
-// Pinned to the HEEx slots of Beats.Page.grid and LiveView 1.2.17. The
-// current diff includes all 128 buttons, even for a single changed note.
+// Pinned to the HEEx slots of Beats.Page.grid and LiveView 1.2.17.
+// This grid has fixed rows and offsets: no inserts, removals or reordering.
+function mergeGrid(grid, patch) {
+  for (const [key, value] of Object.entries(patch)) {
+    assert(Object.hasOwn(grid, key), 'unexpected grid slot ' + key)
+    if (typeof value === 'object') mergeGrid(grid[key], value)
+    else grid[key] = value
+  }
+}
+
 function checkGrid(grid, count) {
   assert.equal(grid[8], String(count))
   assert.equal(grid[10], String(revision))
@@ -155,7 +163,8 @@ async function live({url, cookie, csrf, html}) {
     check(body, _offset, count) {
       const push = JSON.parse(body)
       assert.deepEqual(push.slice(0, 4), ['1', null, topic, 'diff'])
-      checkGrid(push[4][0], count)
+      mergeGrid(grid, push[4][0])
+      checkGrid(grid, count)
     },
     close() { ws.close() }
   }

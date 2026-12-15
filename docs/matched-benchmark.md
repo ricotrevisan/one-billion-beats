@@ -1,8 +1,34 @@
 # One editor, three spectators: Dstar and LiveView
 
-**LiveView acknowledged edits sooner; Dstar delivered the new revision to all
-four clients sooner** in this small local run. Those are different milestones.
-Neither measures when a note appears on screen or plays through a speaker.
+**One HEEx change reversed the delivery result.** In the first run, Dstar
+reached four viewers sooner. After the LiveView template tracked each pad
+independently, LiveView both acknowledged the edit and delivered the change
+sooner in a second run. Dstar still sent fewer application bytes. Neither run
+measures when a note appears on screen or plays through a speaker.
+
+## Current grid: track one pad at a time
+
+The original grid passed the entire room to the helper for each button.
+Changing the revision invalidated attributes on all 128 buttons. Now
+[the grid](../lib/beats/page.ex) passes an individual checked boolean via
+the comprehension. LiveView can leave unchanged attributes out of the diff.
+The client merges those sparse updates before validating all 128 controls.
+The Dstar edit and signal protocol did not change.
+
+[Second run](matched-sparse.jsonl): eight trials, 320 measured edits, 1,280
+validated updates, all final patterns correct. Median of four trials per
+interface, in milliseconds (p50 / p95); payloads per 40 measured edits.
+
+| Interface | Acknowledgement | Writer update | Last of four updates | Application bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Dstar | 3.32 / 3.97 | 3.06 / 3.75 | 3.34 / 3.92 | 15,903 |
+| LiveView | 1.88 / 2.28 | 2.54 / 3.20 | 2.83 / 3.38 | 48,793 |
+
+LiveView’s 48,793 bytes include 5,093 for edits, 4,636 for replies and
+39,064 for pushes. Its reduction from 2,436,477 bytes is repeatable for this
+sequence. Timing is noisier: these are separate runs on a shared host, not
+an estimate of a production latency difference. In particular, **HTTP headers
+are excluded**. Do not turn the payload ratio into a bandwidth claim.
 
 ## Reproduce from the project root
 
@@ -48,14 +74,16 @@ partial file**; there are no retries, reconnects or replacement samples.
   expected revision, count, 128 offsets, checked states and next click values.
   The decoder intentionally depends on [this grid's](../lib/beats/page.ex)
   HEEx slots, not a general LiveView renderer. Update it if the template or
-  protocol changes; a sparse diff would require merging previous state.
+  protocol changes; the merger assumes fixed row and column positions.
 - Both paths use the same `Beats.Rooms` and PubSub. After each trial Elixir
   independently replays the toggles as XORs and checks the server snapshot:
   revision 45, count 11 and the exact 128-bit pattern. A missing, invalid or
   out-of-order expected message fails the trial. Clients close after the last
   update, so this does not check for late duplicates after teardown.
 
-## Observations
+## Original grid: baseline before the fix
+
+To reproduce the original grid and matching client use commit `76a0137`.
 
 App `c25e401`, Elixir 1.19.5 / OTP 28, Phoenix 1.8.19, LiveView 1.2.17,
 Dstar 0.3.3, Bandit 1.16.0, Node 24.23.0, Linux 6.8, Intel i7-3615QM,
@@ -97,10 +125,10 @@ no HTTP headers (including cookies, CSRF, status and 204 headers), chunk or
 WebSocket framing, TCP, setup or warm-up. This omission particularly favors
 Dstar's per-edit HTTP exchange. Loopback HTTP/1.1, no TLS or compression.
 
-The current LiveView grid emits dynamic attributes for **all 128 buttons**
+The original LiveView grid emitted dynamic attributes for **all 128 buttons**
 for one edit; Dstar sends one cell and two counters. This is a property of
 these implementations, not a minimum LiveView payload. Try finer-grained
-LiveView change tracking and compression before extrapolating. A connected
+compression settings before extrapolating. A connected
 LiveView is attractive for quick command feedback with view state on the
 server; small explicit SSE patches suit this sparse grid's spectator updates.
 

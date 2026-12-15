@@ -116,8 +116,7 @@ defmodule Beats.Page do
           </div>
           <div :for={{voice, row} <- @voices} class="row">
             <b>{voice}</b>
-            <%= for col <- (part*8)..(part*8+7) do %>
-              <% offset = row * 16 + col %>
+            <%= for {col, offset, checked} <- pads(@room, row, part) do %>
               <button
                 type="button"
                 id={"box-#{offset}"}
@@ -125,7 +124,7 @@ defmodule Beats.Page do
                 disabled={!@online}
                 data-step={col}
                 aria-label={"#{voice}, step #{col+1}"}
-                {cell(@engine,@room,@id,offset)}
+                {cell(@engine,checked,@id,offset)}
               >
                 <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 14l6 7L24 6" /></svg>
               </button>
@@ -140,9 +139,16 @@ defmodule Beats.Page do
   defp subscribe(id),
     do: "@get('/rooms/#{id}/stream', {payload: {}, retry: 'always', openWhenHidden: true})"
 
-  defp cell(:live, room, _, offset) do
-    checked = Rooms.checked?(room, offset)
+  # Give HEEx the individual booleans to track, rather than making every
+  # button's attributes depend on the whole room revision.
+  defp pads(room, row, part) do
+    for col <- (part * 8)..(part * 8 + 7) do
+      offset = row * 16 + col
+      {col, offset, room && Rooms.checked?(room, offset)}
+    end
+  end
 
+  defp cell(:live, checked, _, offset) do
     %{
       "aria-checked" => to_string(checked),
       "phx-click" => "set",
