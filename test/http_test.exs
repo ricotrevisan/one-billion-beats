@@ -50,20 +50,38 @@ defmodule Beats.HttpTest do
     for response <- [a, again, c], do: Req.cancel_async_response(response)
   end
 
-  test "store restart ends old streams and rejects writes from the old epoch", %{base: base} do
+  @tag :tmp_dir
+  test "store restart keeps edits, ends old streams and rejects the old epoch", %{
+    base: base,
+    tmp_dir: dir
+  } do
+    previous = Application.fetch_env!(:beats, :data_dir)
+    on_exit(fn -> restart_rooms(previous) end)
+    restart_rooms(dir)
+
     url = base <> "/51"
     stream = open(url)
     %{"epoch" => old} = patch(stream)
+    assert :ok = Rooms.set(51, 1, false, old, 0)
+    assert File.ls!(dir) == []
     assert :ok = Rooms.set(51, 1, true, old, 0)
+    assert %{51 => %{bits: 2, revision: 1}} = Beats.RoomStore.load!(dir)
     assert %{"count" => 1} = patch(stream)
-    :ok = Supervisor.terminate_child(Beats.Supervisor, Rooms)
-    {:ok, _} = Supervisor.restart_child(Beats.Supervisor, Rooms)
+    restart_rooms(dir)
     assert [:done] == message(stream)
     fresh = open(url)
-    assert %{"count" => 0, "epoch" => new} = patch(fresh)
+    assert %{"count" => 1, "revision" => 1, "c1" => true, "epoch" => new} = patch(fresh)
     refute old == new
-    assert :stale = Rooms.set(51, 1, true, old, 0)
+    assert :stale = Rooms.set(51, 1, false, old, 1)
+    assert :ok = Rooms.set(51, 1, false, new, 1)
+    assert %{"count" => 0, "revision" => 2, "c1" => false} = patch(fresh)
     Req.cancel_async_response(fresh)
+  end
+
+  defp restart_rooms(dir) do
+    :ok = Supervisor.terminate_child(Beats.Supervisor, Rooms)
+    Application.put_env(:beats, :data_dir, dir)
+    {:ok, _} = Supervisor.restart_child(Beats.Supervisor, Rooms)
   end
 
   defp open(url) do

@@ -13,6 +13,7 @@ jobs:
           otp-version: '28'
           elixir-version: '1.19'
       - run: mix setup && mix check
+      - run: node --test test/audio.test.mjs
       - name: Exercise the shared grid in Chromium
         run: |
           npm install -g agent-browser@0.45.1

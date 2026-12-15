@@ -1,5 +1,7 @@
 /_build/
 /deps/
 /cover/
+/data/
+/tmp/
 /erl_crash.dump
 /.elixir_ls/

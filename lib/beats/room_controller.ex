@@ -1,7 +1,7 @@
 defmodule Beats.RoomController do
   use Phoenix.Controller, formats: [:html], layouts: []
   alias Beats.Rooms
-  plug :load_room when action != :index
+  plug :load_room when action in [:show, :edit, :stream]
 
   defp load_room(conn, _) do
     case Integer.parse(conn.path_params["id"]) do
@@ -10,6 +10,7 @@ defmodule Beats.RoomController do
     end
   end
 
+  def source(conn, _), do: html(conn, Phoenix.HTML.Safe.to_iodata(Beats.Source.render(%{})))
   def index(conn, _), do: redirect(conn, to: "/rooms/42")
 
   def show(conn, _) do
@@ -20,7 +21,9 @@ defmodule Beats.RoomController do
         id: id,
         last: Rooms.last(),
         random: :rand.uniform(Rooms.last()),
-        csrf: get_csrf_token()
+        csrf: get_csrf_token(),
+        conn: conn,
+        engine: if(conn.query_params["view"] == "live", do: :live, else: :dstar)
       })
 
     html(conn, Phoenix.HTML.Safe.to_iodata(page))

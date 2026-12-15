@@ -5,6 +5,7 @@ defmodule Beats.Rooms do
   """
   use GenServer
   import Bitwise
+  alias Beats.RoomStore
 
   @last 7_812_500
   @empty %{bits: 0, revision: 0, count: 0}
@@ -26,7 +27,11 @@ defmodule Beats.Rooms do
   def set(_, _, _, _, _), do: :invalid
 
   @impl true
-  def init(_), do: {:ok, %{epoch: Base.url_encode64(:crypto.strong_rand_bytes(12)), rooms: %{}}}
+  def init(_) do
+    dir = Application.fetch_env!(:beats, :data_dir)
+    epoch = Base.url_encode64(:crypto.strong_rand_bytes(12))
+    {:ok, %{epoch: epoch, rooms: RoomStore.load!(dir), dir: dir}}
+  end
 
   @impl true
   def handle_call({:read, id}, _, state) do
@@ -51,6 +56,7 @@ defmodule Beats.Rooms do
           count: room.count + if(value, do: 1, else: -1)
         }
 
+        :ok = RoomStore.save!(state.dir, id, next)
         event = {:changed, id, next.revision, offset, value, next.count}
         :ok = Phoenix.PubSub.local_broadcast(Beats.PubSub, topic(id), event)
         {:reply, :ok, put_in(state.rooms[id], next)}

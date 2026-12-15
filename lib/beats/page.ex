@@ -2,6 +2,7 @@ defmodule Beats.Page do
   use Phoenix.Component
   alias Beats.Rooms
 
+  @voices ~w(Kick Snare Hat Clap Tom Rim Bass Chime)
   def render(assigns) do
     ~H"""
     <!DOCTYPE html>
@@ -10,72 +11,69 @@ defmodule Beats.Page do
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <meta name="csrf-token" content={@csrf} />
-        <title>Room {@id} · One Billion Checkboxes</title>
+        <title>Room {@id} · One Billion Beats</title>
         <link rel="stylesheet" href="/app.css" />
         <script type="module" src="/app.js">
         </script>
       </head>
-      <body>
-        <main
-          id="room"
-          data-signals={Jason.encode!(%{online: false, count: 0, revision: 0, epoch: ""})}
-          data-init={"@get('/rooms/#{@id}/stream', {payload: {}, retry: 'always', openWhenHidden: true})"}
-        >
+      <body data-engine={@engine}>
+        <main>
           <header>
-            <h1><span class="stamp" aria-hidden="true">✓</span> One Billion Checkboxes</h1>
-            <span
-              id="status"
-              role="status"
-              data-attr:data-live="$online.toString()"
-              data-text="$online ? 'Live' : 'Connecting…'"
-            >Connecting…</span>
+            <h1>
+              <svg aria-hidden="true" viewBox="0 0 34 34"><rect width="34" height="34" rx="5"/><path d="M7 19v7m7-18v18m7-13v13m7-9v9" /></svg>One Billion Beats
+            </h1>
+            <div class="engine">
+              <a href={path(@id, :dstar)} aria-current={@engine == :dstar && "page"}>Dstar</a><a
+                href={path(@id, :live)}
+                aria-current={@engine == :live && "page"}
+              >LiveView</a>
+            </div>
           </header>
-          <section aria-label="Room controls">
-            <div class="title">
-              <h2>Room {group(@id)}</h2>
-              <button id="copy" type="button">Copy link</button>
-            </div>
-            <p>Check a box. Everyone in this room sees it change.</p>
+          <section class="title" aria-label="Room">
+            <h2>Room {group(@id)}</h2>
+            <button id="copy" type="button">Copy link</button>
           </section>
-          <div class="sheet">
-            <div class="ledger">
-              <span>Boxes {group(Rooms.global(@id, 0))}–{group(Rooms.global(@id, 127))}</span>
-              <span><strong id="count" data-text="$count">0</strong> / 128 checked</span>
-            </div>
-            <div id="grid" role="group" aria-label="Shared checkboxes">
-              <div :for={part <- 0..1} class="bank">
-                <div :for={row <- 0..7} class="row">
-                  <%= for col <- (part*8)..(part*8+7) do %>
-                    <% offset = row * 16 + col %>
-                    <button
-                      type="button"
-                      id={"box-#{offset}"}
-                      role="checkbox"
-                      aria-checked="false"
-                      disabled
-                      aria-label={"Box #{Rooms.global(@id,offset)}, row #{row+1}, column #{col+1}"}
-                      data-attr:disabled="!$online"
-                      data-attr:aria-checked={"Boolean($c#{offset}).toString()"}
-                      data-on:click={edit(@id, offset)}
-                    >
-                      <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 14l6 7L24 6" /></svg>
-                    </button>
-                  <% end %>
-                </div>
-              </div>
+          <p>Tap a pad to add a note. Share the room to play together.</p>
+          <div class="transport">
+            <button id="play" disabled>▶ Play</button><strong>120 BPM</strong>
+            <div class="level">
+              <button id="mute" aria-pressed="false">Mute</button><input
+                type="range"
+                min="0"
+                max="100"
+                value="55"
+                id="volume"
+                aria-label="Playback volume"
+              />
             </div>
           </div>
+          <%= if @engine == :live do %>
+            {live_render(@conn, Beats.RoomLive, session: %{"room" => @id})}
+          <% else %>
+            <.grid id={@id} engine={:dstar} room={nil} online={false} />
+          <% end %>
           <p id="notice" role="status"></p>
           <nav aria-label="Browse rooms">
-            <a href={"/rooms/#{if @id == 1, do: @last, else: @id-1}"} aria-label="Previous room">←
+            <a href={path(if(@id == 1, do: @last, else: @id - 1), @engine)} aria-label="Previous room">←
             <span>Previous</span></a>
-            <a href={"/rooms/#{@random}"}>Random room</a>
-            <a href={"/rooms/#{if @id == @last, do: 1, else: @id+1}"} aria-label="Next room"><span>Next</span>
+            <a href={path(@random, @engine)}>Random room</a>
+            <a href={path(if(@id == @last, do: 1, else: @id + 1), @engine)} aria-label="Next room"><span>Next</span>
             →</a>
           </nav>
+          <details id="inspect">
+            <summary>
+              Inspect this room · {if @engine == :live,
+                do: "LiveView / WebSocket",
+                else: "Dstar / HTTP + SSE"}
+            </summary>
+            <p>
+              Boxes {group(Rooms.global(@id, 0))}–{group(Rooms.global(@id, 127))} of 1,000,000,000. Switch interfaces above to join the same room. Only the pattern is shared. Your playhead and volume stay on this device.
+            </p>
+            <ol id="trace" aria-label="Latest client events"></ol>
+            <a href="/source">Compare the Elixir handlers →</a>
+          </details>
           <footer>
-            <span>Anyone with the link can edit. Rooms reset on server restart.</span>
-            <a href="https://hexdocs.pm/dstar/">Built with Dstar ↗</a>
+            <span>Anyone with the link can edit this loop.</span><a href="https://hexdocs.pm/dstar/">Built with Dstar ↗</a>
           </footer>
         </main>
       </body>
@@ -83,18 +81,87 @@ defmodule Beats.Page do
     """
   end
 
-  defp edit(id, offset) do
-    "@post('/rooms/#{id}/cells', {headers: {'x-csrf-token': document.querySelector('meta[name=csrf-token]').content}, payload: {offset: #{offset}, value: !$c#{offset}, revision: $revision, epoch: $epoch}})"
+  def grid(assigns) do
+    assigns = assign(assigns, :voices, Enum.with_index(@voices))
+
+    ~H"""
+    <div
+      id="room"
+      data-signals={
+        @engine == :dstar && Jason.encode!(%{online: false, count: 0, revision: 0, epoch: ""})
+      }
+      data-init={@engine == :dstar && subscribe(@id)}
+      data-on:resume={@engine == :dstar && subscribe(@id)}
+    >
+      <div class="ledger">
+        <span
+          id="status"
+          role="status"
+          data-live={to_string(@online)}
+          data-attr:data-live={@engine == :dstar && "$online.toString()"}
+          data-text={@engine == :dstar && "$online ? 'Live' : 'Connecting…'"}
+        >{if @online, do: "Live", else: "Connecting…"}</span>
+        <span><strong id="count" data-text={@engine == :dstar && "$count"}>{if @room,
+          do: @room.count,
+          else: 0}</strong>
+        / 128 notes · rev
+        <span id="revision" data-text={@engine == :dstar && "$revision"}>{if @room,
+          do: @room.revision,
+          else: 0}</span></span>
+      </div>
+      <div id="grid" role="group" aria-label="Shared pattern">
+        <div :for={part <- 0..1} class="bank">
+          <div class="row steps" aria-hidden="true">
+            <b></b><span :for={col <- (part * 8)..(part * 8 + 7)} data-step={col}>{col + 1}</span>
+          </div>
+          <div :for={{voice, row} <- @voices} class="row">
+            <b>{voice}</b>
+            <%= for col <- (part*8)..(part*8+7) do %>
+              <% offset = row * 16 + col %>
+              <button
+                type="button"
+                id={"box-#{offset}"}
+                role="checkbox"
+                disabled={!@online}
+                data-step={col}
+                aria-label={"#{voice}, step #{col+1}"}
+                {cell(@engine,@room,@id,offset)}
+              >
+                <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 14l6 7L24 6" /></svg>
+              </button>
+            <% end %>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
   end
 
-  defp group(n),
-    do:
-      n
-      |> Integer.to_charlist()
-      |> Enum.reverse()
-      |> Enum.chunk_every(3)
-      |> Enum.intersperse(~c",")
-      |> List.flatten()
-      |> Enum.reverse()
-      |> List.to_string()
+  defp subscribe(id),
+    do: "@get('/rooms/#{id}/stream', {payload: {}, retry: 'always', openWhenHidden: true})"
+
+  defp cell(:live, room, _, offset) do
+    checked = Rooms.checked?(room, offset)
+
+    %{
+      "aria-checked" => to_string(checked),
+      "phx-click" => "set",
+      "phx-value-offset" => offset,
+      "phx-value-checked" => to_string(!checked)
+    }
+  end
+
+  defp cell(:dstar, _, id, offset) do
+    %{
+      "aria-checked" => "false",
+      "data-attr:disabled" => "!$online",
+      "data-attr:aria-checked" => "Boolean($c#{offset}).toString()",
+      "data-on:click" =>
+        "@post('/rooms/#{id}/cells', {headers: {'x-csrf-token': document.querySelector('meta[name=csrf-token]').content}, payload: {offset: #{offset}, value: !$c#{offset}, revision: $revision, epoch: $epoch}})"
+    }
+  end
+
+  defp path(id, :live), do: "/rooms/#{id}?view=live"
+  defp path(id, :dstar), do: "/rooms/#{id}"
+  defp group(n), do: Regex.replace(~r/([0-9])(?=(?:[0-9]{3})+$)/, to_string(n), "\\1,")
 end

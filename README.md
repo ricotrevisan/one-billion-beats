@@ -1,55 +1,57 @@
-# One Billion Checkboxes
+# One Billion Beats
 
-First playable milestone of **One Billion Beats**. Open room 42 in two tabs,
-check a box and watch the other tab. Room 43 has its own pattern. No signup,
-no audio yet. **All edits disappear when the server or room store restarts.**
+Write a drum loop with someone using the other Phoenix interface. Both edit
+one shared pattern, but Dstar uses HTTP + SSE while LiveView uses a connected
+view. No account, database service or asset build required.
 
-## Run locally
+## Play locally
 
-Tested with Elixir 1.19 and OTP 28. No database or asset build required.
+Tested with Elixir 1.19 and OTP 28.
 
     mix setup
     mix phx.server
 
-Visit [room 42](http://127.0.0.1:4042/rooms/42). The server listens on loopback
-only. Copy link shares a room address, not a snapshot. Tab into the grid,
-move with the arrows and press Space to edit. On narrow screens columns 9–16
-appear below columns 1–8, with the same underlying IDs.
+Open [Dstar](http://127.0.0.1:4042/rooms/42) and
+[LiveView](http://127.0.0.1:4042/rooms/42?view=live) in different tabs.
+Add kicks at steps 1, 5, 9 and 13 in the first. Press Play. In the second,
+add snares at 5 and 13. Listen in the first tab. A link points at the mutable
+room, not a recording. Local development listens on loopback only.
 
-## Follow one edit
+Use Tab to enter the grid, arrows to move and Space to edit. On narrow screens
+steps 9–16 appear below steps 1–8. Switching interfaces reloads the room.
+The [audio engine](priv/static/audio.mjs) synthesises eight voices in Web Audio
+at 120 BPM. Play, stop, mute and volume are local. Browsers share a pattern,
+not a clock. A late edit takes effect on the next unscheduled occurrence.
 
-1. [HEEx](lib/beats/page.ex) renders 128 controls. A Datastar GET opens the
-   [room stream](lib/beats/stream.ex). It subscribes before reading a snapshot,
-   so edits during setup are either included or queued. Editing starts when
-   Dstar has patched the initial signals.
-2. [Phoenix](lib/beats/room_controller.ex) receives a CSRF-protected POST with
-   the offset, desired boolean, store epoch and expected room revision. A
-   successful request returns 204, not another copy of the update.
-3. [Rooms](lib/beats/rooms.ex) serializes edits and broadcasts accepted changes
-   on the room topic. A stale revision returns 409, even for another cell.
-   Check the updated grid before retrying. There is no speculative local toggle.
-4. Every subscriber, including the sender, gets the changed boolean, count
-   and revision via Dstar signal patches. A gap triggers a snapshot. Rejoining
-   always reads current state. A store restart closes old streams and changes
-   the epoch, so an old edit cannot be applied to the new room.
+## Follow a note
 
-The [Datastar v1.0.1 client](priv/static/datastar.js) is vendored from the
-[Dstar demo](https://github.com/ricotrevisan/dstar-demo) and used with
-[Dstar](https://hexdocs.pm/dstar/) on the server.
+Expand **Inspect this room** for client events timed from navigation, or
+[compare the running source](http://127.0.0.1:4042/source). The log records
+observations in one tab, not a network benchmark.
 
-## Verify it
-
-- `mix check` — format, warnings and ExUnit, including [real HTTP/SSE tests](test/http_test.exs) on an ephemeral port.
-- `bash test/browser.sh` — with a clean local server running and agent-browser installed, check four viewport widths and edit in three Chromium tabs. Uses browserq when available.
-- `mix run bench/rooms.exs` — in a separate VM, touch 10,000 rooms and measure 100 sequential edits acknowledged by 100 local PubSub listeners. This excludes HTTP, SSE and browser rendering. It cannot establish user capacity.
-
-## What a billion means
+- [Dstar](lib/beats/room_controller.ex): a POST sets a cell to a desired
+  value. HTTP 204 acknowledges it. The [stream](lib/beats/stream.ex) subscribes
+  before snapshotting, then sends changes to all viewers including the sender.
+- [LiveView](lib/beats/room_live.ex): a click becomes an event. The view updates
+  the same [HEEx grid](lib/beats/page.ex) from PubSub messages.
+- [Rooms](lib/beats/rooms.ex) serialises writes. A stale revision is rejected,
+  not blindly replayed. Edited patterns survive restarts in [local storage](docs/storage.md).
+  Use one writer and a persistent directory; never share a directory across nodes.
 
 7,812,500 rooms × 8 rows × 16 steps = 1,000,000,000 **addressable cells**.
-An untouched room costs no map entry; each edited room keeps a 128-bit pattern
-as an integer plus metadata. There is one in-memory writer for all rooms.
-This is a local prototype, not a claim about a billion concurrent users.
+This is not a concurrent user count. Untouched rooms need no file. Before public
+use, bound edit rates and retained data, exercise slow readers and proxy reconnects,
+and verify audio on physical devices.
 
-Before a public trial: bound edit rates and retained state, test slow SSE
-readers and simultaneous writers under load, and exercise reconnects through
-the intended proxy. Before adding audio: preserve patterns across restarts.
+## Verify
+
+- `mix check` — formatting, compiler warnings, domain, storage and HTTP/SSE tests.
+- `node --test test/audio.test.mjs` — timing, live edits and cleanup with a controlled clock.
+- `bash test/browser.sh` — with a fresh local server and agent-browser, check both interfaces, playback and layout at four widths. Uses browserq when available.
+- `MIX_ENV=test mix run bench/http.exs` — [HTTP/SSE benchmark](docs/http-benchmark.md), not a head-to-head comparison.
+- `MIX_ENV=test mix run bench/rooms.exs` — storage and local PubSub only. Use test mode to avoid touching saved loops.
+
+Inspired by [LiveBeats](https://github.com/fly-apps/live_beats), [Gems](https://github.com/nbw/gems)
+and [Loops with Friends](https://github.com/jeffcole/loops_with_friends).
+The [Datastar v1.0.1 client](priv/static/datastar.js) comes from the
+[Dstar demo](https://github.com/ricotrevisan/dstar-demo).

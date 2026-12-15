@@ -10,6 +10,7 @@ defmodule Beats.Router do
   scope "/", Beats do
     pipe_through :browser
     get "/", RoomController, :index
+    get "/source", RoomController, :source
     get "/rooms/:id", RoomController, :show
     get "/rooms/:id/stream", RoomController, :stream
     post "/rooms/:id/cells", RoomController, :edit
