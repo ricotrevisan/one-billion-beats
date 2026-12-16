@@ -1,0 +1,39 @@
+name: one-billion-beats
+
+services:
+  app:
+    image: local/one-billion-beats:local
+    pull_policy: never
+    container_name: one-billion-beats
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      - edge
+    volumes:
+      - rooms:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cpus: 0.5
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/rooms/42"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  rooms:

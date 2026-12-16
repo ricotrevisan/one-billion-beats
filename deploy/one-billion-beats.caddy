@@ -1,0 +1,3 @@
+beats.nocode-to-knowcode.com {
+	reverse_proxy one-billion-beats:3000
+}

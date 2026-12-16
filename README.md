@@ -39,9 +39,10 @@ observations in one tab, not a network benchmark.
   Use one writer and a persistent directory; never share a directory across nodes.
 
 7,812,500 rooms × 8 rows × 16 steps = 1,000,000,000 **addressable cells**.
-This is not a concurrent user count. Untouched rooms need no file. Before public
-use, bound edit rates and retained data, exercise slow readers and proxy reconnects,
-and verify audio on physical devices.
+This is not a concurrent user count. Untouched rooms need no file. The
+[storage and write limits](docs/storage.md) apply equally to both interfaces.
+See the [release guide](deploy/README.md) and [local proxy check](docs/proxy-check.md).
+Real-device audio and the live public route still need checking.
 
 ## Verify
 
@@ -51,6 +52,14 @@ and verify audio on physical devices.
 - `MIX_ENV=test mix run bench/matched.exs` — [Dstar vs LiveView](docs/matched-benchmark.md), including the HEEx change that reversed the result. Requires Node 24.23.0.
 - `MIX_ENV=test mix run bench/http.exs` — [HTTP/SSE benchmark](docs/http-benchmark.md), not a head-to-head comparison.
 - `MIX_ENV=test mix run bench/rooms.exs` — storage and local PubSub only. Use test mode to avoid touching saved loops.
+
+## Help check the comparison
+
+The optimised LiveView implementation won on latency in the recorded local
+run. Dstar sent fewer application bytes, excluding HTTP headers. The study
+predates this release. See the [method and both raw runs](docs/matched-benchmark.md)
+before quoting it. Independent reruns and reviews of the LiveView code are
+welcome: include your revision, environment and JSON Lines output.
 
 Inspired by [LiveBeats](https://github.com/fly-apps/live_beats), [Gems](https://github.com/nbw/gems)
 and [Loops with Friends](https://github.com/jeffcole/loops_with_friends).

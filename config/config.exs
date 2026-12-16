@@ -10,6 +10,12 @@ config :beats, Beats.Endpoint,
 
 config :phoenix, :json_library, Jason
 
+if config_env() == :prod do
+  # Only Caddy can reach the listener from outside the Docker network.
+  config :beats, Beats.Endpoint, force_ssl: [rewrite_on: [:x_forwarded_proto]]
+  config :logger, level: :info
+end
+
 if config_env() == :test do
   config :beats, Beats.Endpoint, server: true
   config :logger, level: :warning
