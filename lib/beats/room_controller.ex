@@ -41,9 +41,20 @@ defmodule Beats.RoomController do
            data["epoch"],
            data["revision"]
          ) do
-      :ok -> send_resp(conn, 204, "")
-      :stale -> send_resp(conn, 409, "Refresh room")
-      :invalid -> send_resp(conn, 400, "Invalid edit")
+      :ok ->
+        send_resp(conn, 204, "")
+
+      :stale ->
+        send_resp(conn, 409, "Refresh room")
+
+      :invalid ->
+        send_resp(conn, 400, "Invalid edit")
+
+      :limited ->
+        conn |> put_resp_header("retry-after", "1") |> send_resp(429, "Try again next second")
+
+      :full ->
+        send_resp(conn, 507, "Room storage full")
     end
   end
 end

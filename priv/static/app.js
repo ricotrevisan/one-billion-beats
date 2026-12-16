@@ -63,6 +63,9 @@ play.onclick = async () => {
 window.addEventListener('pagehide', () => player.dispose())
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload() })
 
+const refused = reason => tell(reason === 'full'
+  ? 'Room storage is full. Existing patterns can still be edited.'
+  : 'Too many edits. Try again in a second.')
 const conflict = () => { trace('Edit rejected'); tell('Room changed. Check the pattern and try again.') }
 const observe = new MutationObserver(() => trace('Grid updated · revision ' + $('#revision').textContent))
 observe.observe($('#revision'), {childList:true, characterData:true, subtree:true})
@@ -74,6 +77,7 @@ if (live) {
   socket.getSocket().onClose(lock)
   window.addEventListener('phx:ack', e => trace('Edit acknowledged · cell ' + e.detail.offset))
   window.addEventListener('phx:conflict', conflict)
+  window.addEventListener('phx:refused', e => refused(e.detail.reason))
   window.addEventListener('phx:page-loading-stop', () => { $('#room').inert = false; trace('View joined') })
   socket.connect()
 } else {
@@ -84,6 +88,8 @@ if (live) {
       if (type === 'retries-failed') notice.textContent = 'Connection lost. Reload to join again.'
     } else if (type === 'error') {
       if (argsRaw.status === '409') conflict()
+      else if (argsRaw.status === '429') refused('limited')
+      else if (argsRaw.status === '507') refused('full')
       else tell('Edit failed. Reload the room to retry.')
     } else if (type === 'finished' && el.id.startsWith('box-')) trace('POST finished · ' + el.id)
     else if (type === 'datastar-patch-signals') trace('SSE · signal patch')

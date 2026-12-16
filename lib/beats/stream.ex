@@ -6,7 +6,7 @@ defmodule Beats.Stream do
   def open(conn, id) do
     owner = Process.monitor(Rooms)
     topic = Rooms.topic(id)
-    :ok = Phoenix.PubSub.subscribe(Beats.PubSub, topic)
+    :ok = Beats.Subscription.subscribe(id)
 
     try do
       conn |> put_resp_header("x-accel-buffering", "no") |> Dstar.start() |> snapshot(id, owner)
@@ -43,15 +43,15 @@ defmodule Beats.Stream do
       {:DOWN, ^owner, :process, _, _} ->
         conn
 
+      {:resync, latch} ->
+        Beats.Subscription.resume(latch)
+        snapshot(conn, id, owner)
+
       {:changed, ^id, seq, _, _, _} when seq <= revision ->
         listen(conn, id, owner, revision)
 
       {:changed, ^id, seq, offset, value, count} when seq == revision + 1 ->
-        case Process.info(self(), :message_queue_len) do
-          # reconnect to a fresh snapshot
-          {:message_queue_len, n} when n > 64 -> conn
-          _ -> emit(conn, id, owner, seq, %{"c#{offset}" => value, count: count, revision: seq})
-        end
+        emit(conn, id, owner, seq, %{"c#{offset}" => value, count: count, revision: seq})
 
       {:changed, ^id, _, _, _, _} ->
         snapshot(conn, id, owner)

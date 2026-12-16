@@ -6,7 +6,7 @@ defmodule Beats.RoomLive do
   def mount(_, %{"room" => id}, socket) do
     if connected?(socket) do
       Process.monitor(Rooms)
-      Phoenix.PubSub.subscribe(Beats.PubSub, Rooms.topic(id))
+      Beats.Subscription.subscribe(id)
     end
 
     {:ok, assign(socket, id: id, room: Rooms.snapshot(id), online: connected?(socket))}
@@ -32,12 +32,25 @@ defmodule Beats.RoomLive do
       end
 
     case result do
-      :ok -> {:noreply, push_event(socket, "ack", %{offset: params["offset"]})}
-      _ -> {:noreply, socket |> refresh() |> push_event("conflict", %{})}
+      :ok ->
+        {:noreply, push_event(socket, "ack", %{offset: params["offset"]})}
+
+      error when error in [:limited, :full] ->
+        {:noreply, push_event(socket, "refused", %{reason: error})}
+
+      _ ->
+        {:noreply, socket |> refresh() |> push_event("conflict", %{})}
     end
   end
 
+  def handle_event("set", _, socket), do: {:noreply, push_event(socket, "conflict", %{})}
+
   @impl true
+  def handle_info({:resync, latch}, socket) do
+    Beats.Subscription.resume(latch)
+    {:noreply, refresh(socket)}
+  end
+
   def handle_info(
         {:changed, id, seq, offset, value, count},
         %{assigns: %{id: id, room: room}} = socket

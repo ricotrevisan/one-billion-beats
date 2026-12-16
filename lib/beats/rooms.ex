@@ -30,7 +30,7 @@ defmodule Beats.Rooms do
   def init(_) do
     dir = Application.fetch_env!(:beats, :data_dir)
     epoch = Base.url_encode64(:crypto.strong_rand_bytes(12))
-    {:ok, %{epoch: epoch, rooms: RoomStore.load!(dir), dir: dir}}
+    {:ok, %{epoch: epoch, rooms: RoomStore.load!(dir), dir: dir, budget: %Beats.Budget{}}}
   end
 
   @impl true
@@ -50,16 +50,36 @@ defmodule Beats.Rooms do
         {:reply, :ok, state}
 
       true ->
-        next = %{
-          bits: bxor(room.bits, 1 <<< offset),
-          revision: revision + 1,
-          count: room.count + if(value, do: 1, else: -1)
-        }
-
-        :ok = RoomStore.save!(state.dir, id, next)
-        event = {:changed, id, next.revision, offset, value, next.count}
-        :ok = Phoenix.PubSub.local_broadcast(Beats.PubSub, topic(id), event)
-        {:reply, :ok, put_in(state.rooms[id], next)}
+        case reserve(state, id) do
+          {:ok, budget} -> commit(%{state | budget: budget}, room, id, offset, value)
+          error -> {:reply, error, state}
+        end
     end
+  end
+
+  # In-memory mode is exclusively for tests and the recorded benchmark.
+  defp reserve(%{dir: :memory} = state, _), do: {:ok, state.budget}
+
+  defp reserve(state, id) do
+    Beats.Budget.admit(
+      state.budget,
+      id,
+      not Map.has_key?(state.rooms, id),
+      map_size(state.rooms),
+      System.monotonic_time(:second)
+    )
+  end
+
+  defp commit(state, room, id, offset, value) do
+    next = %{
+      bits: bxor(room.bits, 1 <<< offset),
+      revision: room.revision + 1,
+      count: room.count + if(value, do: 1, else: -1)
+    }
+
+    :ok = RoomStore.save!(state.dir, id, next)
+    event = {:changed, id, next.revision, offset, value, next.count}
+    :ok = Phoenix.PubSub.local_broadcast(Beats.PubSub, topic(id), event)
+    {:reply, :ok, put_in(state.rooms[id], next)}
   end
 end
