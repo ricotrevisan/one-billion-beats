@@ -23,7 +23,7 @@ defmodule Beats.MixProject do
       {:phoenix_live_view, "~> 1.2.17"},
       {:phoenix_html, "~> 4.0"},
       {:bandit, "~> 1.0"},
-      {:dstar, "~> 0.3.3"},
+      {:dstar, "~> 0.4.1"},
       {:jason, "~> 1.4"},
       {:req, "~> 0.7.0", only: :test}
     ]
