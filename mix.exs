@@ -25,6 +25,8 @@ defmodule Beats.MixProject do
       {:bandit, "~> 1.0"},
       {:dstar, "~> 0.4.1"},
       {:jason, "~> 1.4"},
+      {:makeup, "~> 1.2", runtime: false},
+      {:makeup_elixir, "~> 1.0", runtime: false},
       {:req, "~> 0.7.0", only: :test}
     ]
   end

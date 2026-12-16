@@ -12,7 +12,15 @@ fi
 base=http://127.0.0.1:4042/rooms
 for path in /rooms/7812500 /rooms/7812500?view=live /source; do
 ab open "http://127.0.0.1:4042$path"
-if [[ $path != /source ]]; then ab wait '#box-0:enabled'; fi
+if [[ $path == /source ]]; then
+  ab eval 'const files = [...document.querySelectorAll("pre code.language-elixir")];
+    files.length === 4 && files.every(code =>
+      code.textContent.startsWith("defmodule Beats.") &&
+      getComputedStyle(code.querySelector(".kd")).color !== getComputedStyle(code.querySelector(".nc")).color
+    )' | grep -x true
+else
+  ab wait '#box-0:enabled'
+fi
 for width in 320 375 768 1440; do
   ab set viewport "$width" 920
   ab eval "innerWidth === $width && document.documentElement.scrollWidth <= innerWidth" | grep -x true

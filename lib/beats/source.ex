@@ -5,7 +5,19 @@ defmodule Beats.Source do
     @external_resource Path.join(__DIR__, name)
   end
 
-  @sources for name <- @files, do: {name, File.read!(Path.join(__DIR__, name))}
+  # Highlight once at compile time. Makeup escapes the source before adding spans.
+  @sources Enum.map(@files, fn name ->
+             html =
+               Path.join(__DIR__, name)
+               |> File.read!()
+               |> Makeup.highlight_inner_html(
+                 lexer: Makeup.Lexers.ElixirLexer,
+                 lexer_options: [group_prefix: name]
+               )
+
+             {name, Phoenix.HTML.raw(html)}
+           end)
+
   def render(_) do
     assigns = %{sources: @sources}
 
@@ -28,7 +40,8 @@ defmodule Beats.Source do
             Dstar posts a change to the controller. The stream sends a signal patch to every listener, including the sender. LiveView receives an event and updates the rendered grid from the same PubSub topic.
           </p>
           <details :for={{name, source} <- @sources} open>
-            <summary>lib/beats/{name}</summary><pre><code>{source}</code></pre>
+            <summary>lib/beats/{name}</summary>
+            <pre><code class="language-elixir">{source}</code></pre>
           </details>
         </main>
       </body>

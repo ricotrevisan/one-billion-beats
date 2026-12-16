@@ -54,6 +54,17 @@ details { margin:15px 0; font-size:14px }
 summary { font-weight:650; cursor:pointer }
 details p { max-width:70ch; margin:12px 0 }
 #trace,pre { padding:14px; font:13px/1.6 ui-monospace,monospace; background:var(--ink); color:var(--paper); border-radius:6px; list-style:none; overflow:auto }
+/* Makeup tokens, scoped to the source listings. */
+.language-elixir { font:inherit }
+.language-elixir :is(.k,.kd,.kn,.ow) { color:#ff99ae }
+.language-elixir .nc { color:#85dafa }
+.language-elixir .nf { color:#ffda87 }
+.language-elixir :is(.ss,.na,.bp) { color:#c8b4ff }
+.language-elixir :is(.s,.sx) { color:#a5ebbb }
+.language-elixir :is(.mi,.no,.si) { color:#ffb578 }
+.language-elixir .o { color:#9adadc }
+.language-elixir .c1 { color:#a9b9d2; font-style:italic }
+.language-elixir ::selection { color:var(--ink); background:var(--paper) }
 footer { border-top:1px dashed #9096a8; padding-top:14px; font-size:13px; color:#44506a }
 a { text-underline-offset:3px }
 @media (max-width:420px) { nav span {display:none} .level {margin-left:0} }
